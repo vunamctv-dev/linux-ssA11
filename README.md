@@ -157,6 +157,8 @@ sudo sh setup-server.sh --user <name> --copy-keys --wifi "<SSID>" "<wifi-passwor
 Unplug the cable. The display shows the WiFi IP, so from now on use `ssh <name>@<IP>`.
 Every step with its expected output is in [docs/INSTALL.md](docs/INSTALL.md).
 
+> Don't want to build? Same model (SM-A115F): see [Prebuilt kernel](#prebuilt-kernel-no-build-needed).
+
 ## After installation
 
 | Task | Command |
@@ -205,7 +207,23 @@ docs/                        detailed documentation
 | WiFi firmware (`wcnss.*`, `WCNSS_*`) | Proprietary Qualcomm/Samsung files, not redistributable; also contain per-device RF calibration | `scripts/extract-firmware.sh` |
 | Samsung kernel source (~180 MB) | GitHub's 100 MB file limit | opensource.samsung.com → `fetch-sources.sh` |
 | prima source | Taken straight from upstream | `fetch-sources.sh` clones it from CodeLinaro |
-| boot.img / rootfs images | You build them | `build.sh` |
+| boot.img / rootfs images | You build them | `build.sh`, or ask for the [prebuilt kernel](#prebuilt-kernel-no-build-needed) |
+
+### Prebuilt kernel (no build needed)
+
+Building the kernel takes a Linux machine and 30–60 minutes. If you have the **same model, SM-A115F**, the project
+owner can send you the kernel that already runs on the test phone: a ready-to-flash `boot.img` plus the kernel and
+WiFi-driver `.apk` packages.
+
+To ask for it, [open an issue](https://github.com/vunamctv-dev/linux-ssA11/issues/new?title=Request%3A%20prebuilt%20kernel)
+or contact [@vunamctv-dev](https://github.com/vunamctv-dev). Include:
+
+- your exact model (Settings → About phone, e.g. `SM-A115F/DS`)
+- your firmware build (e.g. `A115FXXU4CWC1`)
+
+The package contains **only** the kernel. You still have to back up your own `efs`/`sec_efs` partitions and
+extract the WiFi firmware from your own phone with `scripts/extract-firmware.sh`. Never flash `efs`, `modemst`
+or `persist` images taken from another phone: that copies its IMEI onto yours.
 
 ## FAQ
 
