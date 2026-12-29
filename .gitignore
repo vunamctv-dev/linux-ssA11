@@ -1,0 +1,16 @@
+# big / non-redistributable inputs (see README)
+pmaports/device/testing/linux-samsung-a11/*.tar.gz
+pmaports/device/testing/firmware-samsung-a11/wcnss.*
+pmaports/device/testing/firmware-samsung-a11/WCNSS_*
+# build output, images, backups, secrets
+out/
+*.img
+*.apk
+*.pem
+*credentials*.json
+*.zip
+*.7z
+*.tar
+Kernel.tar.gz
+*.ko
+.env

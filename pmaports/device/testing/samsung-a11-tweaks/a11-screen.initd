@@ -1,0 +1,7 @@
+#!/sbin/openrc-run
+description="Status panel on the A11 display"
+supervisor=supervise-daemon
+command=/usr/bin/a11-screen
+depend() {
+	after localmount
+}

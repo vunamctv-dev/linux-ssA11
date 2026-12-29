@@ -1,0 +1,30 @@
+#!/sbin/openrc-run
+description="Mount external drives plugged in before boot; unmount them cleanly at shutdown"
+
+depend() {
+	need localmount
+	after udev-postmount
+}
+
+start() {
+	ebegin "Mounting external drives"
+	local b
+	for b in /sys/class/block/sd* /sys/class/block/mmcblk*; do
+		[ -e "$b" ] || continue
+		/usr/libexec/a11-automount add "${b##*/}" --bg &
+	done
+	wait
+	/usr/libexec/a11-usb-perf --bg
+	eend 0
+}
+
+stop() {
+	ebegin "Unmounting external drives"
+	sync
+	local m
+	for m in $(awk '$2 ~ "^/media/" && ($1 ~ "^/dev/sd" || $1 ~ "^/dev/mmcblk") {print $2}' /proc/mounts | sort -r); do
+		umount "$m" 2>/dev/null || umount -l "$m"
+		case "$m" in /media/cdrom|/media/floppy|/media/usb) ;; *) rmdir "$m" 2>/dev/null ;; esac
+	done
+	eend 0
+}

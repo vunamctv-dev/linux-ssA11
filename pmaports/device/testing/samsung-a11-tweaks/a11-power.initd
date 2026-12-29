@@ -1,0 +1,20 @@
+#!/sbin/openrc-run
+description="Power saving for the A11 server: schedutil governor and CPU low-power idle states"
+depend() {
+	after sysfs
+}
+start() {
+	ebegin "Enabling CPU power saving (schedutil + LPM)"
+	local c
+	for c in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_governor; do
+		[ -w "$c" ] && echo schedutil > "$c"
+	done
+	# The stock cmdline has lpm_levels.sleep_disabled=1; Android userspace clears it
+	# after boot. Without this the cores never enter their deep idle states.
+	[ -w /sys/module/lpm_levels/parameters/sleep_disabled ] && \
+		echo 0 > /sys/module/lpm_levels/parameters/sleep_disabled
+	eend 0
+}
+stop() {
+	return 0
+}

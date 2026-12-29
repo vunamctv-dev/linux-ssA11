@@ -1,0 +1,11 @@
+#!/sbin/openrc-run
+description="Boot the WCNSS core and load the prima WiFi driver (wlan0)"
+depend() {
+	before networkmanager
+	after udev-postmount localmount
+}
+start() {
+	ebegin "Starting WiFi (WCNSS + prima)"
+	/usr/bin/a11-wifi-load >/dev/null
+	eend $?
+}

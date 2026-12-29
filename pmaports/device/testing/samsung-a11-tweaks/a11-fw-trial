@@ -1,0 +1,22 @@
+#!/bin/sh
+# Apply firewall; if /run/fw-ok is not created within 120 s, open everything again (anti-lockout)
+# usage (root): edit /etc/a11-firewall/rules-v*, then
+#   setsid nohup a11-fw-trial </dev/null >/dev/null 2>&1 &
+# open a NEW ssh session to check, then: touch /run/fw-ok   (otherwise rules are reverted after 120 s)
+rm -f /run/fw-ok
+{
+date
+rc-service a11-firewall zap >/dev/null 2>&1
+/etc/init.d/a11-firewall start
+echo "start rc=$?"
+i=0
+while [ $i -lt 120 ]; do
+	[ -f /run/fw-ok ] && { echo "confirmed after ${i}s"; exit 0; }
+	sleep 1; i=$((i+1))
+done
+echo "NOT confirmed -> reverting"
+/etc/init.d/a11-firewall stop
+rc-service a11-firewall zap >/dev/null 2>&1
+iptables-legacy -S INPUT | head -1
+echo reverted
+} > /run/fw-trial.log 2>&1

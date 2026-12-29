@@ -1,0 +1,2 @@
+# user that owns files on FAT/exFAT/NTFS drives mounted under /media
+MOUNT_USER=user

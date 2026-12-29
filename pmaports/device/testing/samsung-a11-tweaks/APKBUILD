@@ -1,0 +1,127 @@
+maintainer=""
+pkgname=samsung-a11-tweaks
+pkgver=1
+pkgrel=5
+pkgdesc="Galaxy A11 headless server: status panel, power key, WiFi, power saving, firewall, zram, battery, USB automount"
+url="https://postmarketos.org"
+arch="aarch64"
+license="GPL-2.0-only"
+depends="
+	firmware-samsung-a11
+	iptables-legacy
+	iw
+	ntfs-3g
+	openrc
+	openssh-server
+	tzdata
+	unudhcpd-openrc
+	util-linux
+	"
+makedepends="linux-headers"
+options="!check"
+install="$pkgname.post-install $pkgname.post-upgrade"
+source="
+	a11-screen.c
+	font8x16.h
+	a11-screen.initd
+	a11-screen.confd
+	a11-wifi.initd
+	a11-power.initd
+	a11-firewall.initd
+	a11-fw-trial
+	rules-v4
+	rules-v6
+	a11-zram.initd
+	a11-zram.confd
+	a11-battery.initd
+	a11-battery.confd
+	a11-automount
+	a11-automount.initd
+	a11-automount.confd
+	a11-usb-perf
+	usb-eject
+	98-a11-usb-perf.rules
+	99-a11-automount.rules
+	60-persistent-v4l.rules
+	60-a11-server.conf
+	50-a11-powerkey.conf
+	61-a11-ssh.conf
+	Wired-any.nmconnection
+	10-usbnet-unmanaged.conf
+	usbnet.start
+	unudhcpd.rndis0.confd
+	"
+builddir="$srcdir"
+
+build() {
+	${CC:-gcc} $CFLAGS -Wall -O2 -o a11-screen a11-screen.c $LDFLAGS
+}
+
+package() {
+	install -Dm755 "$builddir"/a11-screen "$pkgdir"/usr/bin/a11-screen
+
+	local s
+	for s in a11-screen a11-wifi a11-power a11-firewall a11-zram a11-battery a11-automount; do
+		install -Dm755 "$srcdir"/$s.initd "$pkgdir"/etc/init.d/$s
+	done
+	for s in a11-screen a11-zram a11-battery a11-automount; do
+		install -Dm644 "$srcdir"/$s.confd "$pkgdir"/etc/conf.d/$s
+	done
+
+	install -Dm644 "$srcdir"/rules-v4 "$pkgdir"/etc/a11-firewall/rules-v4
+	install -Dm644 "$srcdir"/rules-v6 "$pkgdir"/etc/a11-firewall/rules-v6
+	install -Dm755 "$srcdir"/a11-fw-trial "$pkgdir"/usr/sbin/a11-fw-trial
+
+	install -Dm755 "$srcdir"/a11-automount "$pkgdir"/usr/libexec/a11-automount
+	install -Dm755 "$srcdir"/a11-usb-perf "$pkgdir"/usr/libexec/a11-usb-perf
+	install -Dm755 "$srcdir"/usb-eject "$pkgdir"/usr/bin/usb-eject
+
+	for s in 60-persistent-v4l.rules 98-a11-usb-perf.rules 99-a11-automount.rules; do
+		install -Dm644 "$srcdir"/$s "$pkgdir"/etc/udev/rules.d/$s
+	done
+	install -Dm644 "$srcdir"/60-a11-server.conf "$pkgdir"/etc/sysctl.d/60-a11-server.conf
+	install -Dm644 "$srcdir"/50-a11-powerkey.conf \
+		"$pkgdir"/etc/elogind/logind.conf.d/50-a11-powerkey.conf
+	install -Dm644 "$srcdir"/61-a11-ssh.conf "$pkgdir"/etc/ssh/sshd_config.d/61-a11-ssh.conf
+
+	install -Dm600 "$srcdir"/Wired-any.nmconnection \
+		"$pkgdir"/etc/NetworkManager/system-connections/Wired-any.nmconnection
+	install -Dm644 "$srcdir"/10-usbnet-unmanaged.conf \
+		"$pkgdir"/etc/NetworkManager/conf.d/10-usbnet-unmanaged.conf
+	install -Dm755 "$srcdir"/usbnet.start "$pkgdir"/etc/local.d/usbnet.start
+	install -Dm644 "$srcdir"/unudhcpd.rndis0.confd "$pkgdir"/etc/conf.d/unudhcpd.rndis0
+	mkdir -p "$pkgdir"/etc/init.d
+	ln -s unudhcpd "$pkgdir"/etc/init.d/unudhcpd.rndis0
+}
+
+sha512sums="
+475fe9dcd56b1e84de7e709ed068c1abb56a64361cd1b0ecd39ffc9a0c87c0edd929089425dd7a4ee1678b17b19304d10f9e8ef917d1cb35f79c6ab348cf00c9  a11-screen.c
+67721a95738e9c9275316aef6ad28fc4d8cf422750c7d56131fc6ec1713eacf1c13a830ffd79c1a18e4342819fe90e6c8995c2bbbfa058ea7ac5731afe1449be  font8x16.h
+bda1282f4e3f479cf4a9495159b73a74c0057124fa7110547026698fb0c14f214d5baa111a8de8904200f3a275d5c772ad102f5dcc3c2132db081fd52cf0519a  a11-screen.initd
+a91090e21c3a868f855224429d18cee08580f4512755f88a70149648c9939c2b0c4ec4f5729f5a4a5a513c222cf52e962552849e121725e442d75a2ab8658fe0  a11-screen.confd
+8bd218a63f2878a103ab14975b11550a71ac8d86262fd340d1d35ed58b927ae1d6a2a436ff06bc9edc197582e7296634f75b87de77e62647afa99f66ced79c61  a11-wifi.initd
+fa14c48b8f131f7bea7fc03bf591e37caa13ecac2165e2ae56212026f86dd53200bd30c9d56b1bd75625a4d27bc2ea1b89fc7b5bfed190d7370a52e348924b69  a11-power.initd
+4083201e2ea1998db07194ba7f0c4d07d8190b1cf1b8f0d7093a9155310609ba5a25ed06c13d5e2f938b566047b8ff852aadc2013a82bd9e69300f20a85473d9  a11-firewall.initd
+3a1c7e3a3e284bf1ac80e80f0a0fc61cf49181555fcb942c9c406d46a3f2ef2022bf131a69b4a24d994c59753b4ec118ccf44d3c08b639791e82d42921f77c61  a11-fw-trial
+ef50100cd87fad4da5211db645776e905bd2e257f56a655a07202dfabc9e5a28a48a038125564ce13c36952e696840e847375b9fd7ba3deee5bd4e2f5e05cf2f  rules-v4
+c3e34ba58a16b74b91f43c83b5d090ca17e3a0fbe784d079c339a297fcd79d3f61068fd167b60ef3403875c7c5c6eb33e3a0f1736c2410a3b34920c1ce4c435a  rules-v6
+6a2894799af8332dee9d06e0e86fb7edb037bcdffad298ae0071baee6b9b211ec146ef0ed1e8ad790a80d6540a4a26ac1194a051e957ccbf62b79fd1c3d872c9  a11-zram.initd
+00ca92b967190fe46163d916cb6215018477ec5f77a090c4bec53bf2a83aa6b9f22328c356d34686117369b59bac753c1c9440a93b7d3b6bd030e11bb517165b  a11-zram.confd
+4b7f95f4ae5f12fef4af1a0d2b14c6c90023c13179226fc4d05073c19f3f62c97946a558926f938b8273fa65e5cd076155779730efb78e5e45e409cb0f78cd0c  a11-battery.initd
+30946d0996aba059e4e5bb036698b1c3e2a00a30bbf364c320e2ceeed8c587553ac862b0558dc0f702e037c22c387f22e9f458a916b0496bbcc409310ffcca46  a11-battery.confd
+241603bbab762c7dbcdf6bf64d68151d62f205a6ff4cfa1a0faa3e4d3d8ee633b84684b9729fbe8944ba7193dec681c25f580a07b7eae0afcca283ba2120d762  a11-automount
+4e8e9fcd55720f01999135693d51d81f1069b657179ca2258914222eb231584e85d477f2044f866708fd4316ef450ed03991ad4be585b0a0c0235e644a3d2f46  a11-automount.initd
+c5ffac6b14f352c5c5e1e0978d27b0eb1e9253194debfe89590a1886de60abf02772d5109b2d92813df7ffbaea7f9de9e4b1f6dff9cc6b9c50e78da74e44eb6c  a11-automount.confd
+98f67e4b225eebae27cdc7b36e18b62f6c53f5f0c51c741db9311e92f5a696d09d97ee0400dba81f858ab6d73b4d573bf9fb90402ddc55dcecf102cbea21e52e  a11-usb-perf
+b1c851c89e3d77acd0f50ca1822258312ef3c42cb32fa3f1a42af4ad7ed1963cc0462f46ebbe0c8654b0c9f0ae67531d7fc7c93c13a2fdd4810f4c5dd4e86eb1  usb-eject
+80528fbba27a4b8ead6414ae6f10e066a8b7efc7e2b73aa8d11daf2f0a49d487f684aec6f6b17adb17ad3ff8056b50a75f74036af09704e33be25648d71447ac  98-a11-usb-perf.rules
+392d438238d4c3b33789fc255c9b31086af59eda14abbf663dee8f4f0540ac60ae57126ae475378e9448b1622e193047498d1eadc1eb995982bb4b885d5478d7  99-a11-automount.rules
+1b22c4526f7236c1f6c5f72d4f7133eb3c4bac6e80561f0e4b90bf270ddebf8e31576fa565dc6140a680b19b5e0a55d646cf71ffdf4cd97ca3427ae5ea9e3bd0  60-persistent-v4l.rules
+a598d7bc1834fc13d7367e7e8b8ff1956a532448fb646fa5c94b7f2b257072407f9223a4a2bba4b55e96e9ce43858eb11bcd42d473d9e030ed08d5d4b3fe04dc  60-a11-server.conf
+d274e6433a4f3fe9fd3821d77352b11692bc598819a273ef6c11028850b3a715f3de7803d3309aa106aadb4e15768121e6f5bd989c02efbad011b41dfd3f34e0  50-a11-powerkey.conf
+44ca9e92b2412c03f0dfe3206437bad39e2bdf0333625c6a421b3c6c773f6a9f2da46269963c113480f67ffdbde6388ac1e51d71f20c7dcab44fb133b1c2de94  61-a11-ssh.conf
+8ad41793222029f8654585f5a6031d12121a03a477856f202d876cbf6e37c819ace32fb0f24dcb030d1f6ee0f4f29a0f3a3b6387af82e771bf7f0bb90cb44d85  Wired-any.nmconnection
+1cc04056538b5da879b7d629facf5dc4ba0126b8521baca24b82e792ec0241017da836676c207a1325544da12a451e53726d9e711f417153aec9282e99b8350e  10-usbnet-unmanaged.conf
+43e015b58362fd9b81c528821fe7c90df5087f76ee84a4d349ef3d35c7a54be4119994cf5de6e65de8f1058ecedb46d600c481d6063f4dbd1fc9ac7015963a88  usbnet.start
+c2694246d1469fdea5caf9c3abd2cb6dae0742548b6dd9775595218b8c857089b41d2ae17ae258a89706480f8f8d4ae3ba42fef0b7844427a61cd95a5abd03b0  unudhcpd.rndis0.confd
+"

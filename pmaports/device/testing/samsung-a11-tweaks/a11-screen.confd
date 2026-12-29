@@ -1,0 +1,2 @@
+# user name shown on the status panel login hint ("Dang nhap: ssh <user>@<IP>")
+LOGIN_USER=user

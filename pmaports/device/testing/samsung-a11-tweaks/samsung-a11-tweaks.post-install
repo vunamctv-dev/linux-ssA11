@@ -1,0 +1,18 @@
+#!/bin/sh
+# --- services ---------------------------------------------------------------
+grep -q '^rc_need="!net"' /etc/conf.d/sshd 2>/dev/null || echo 'rc_need="!net"' >> /etc/conf.d/sshd
+for s in a11-power a11-firewall swclock unudhcpd.rndis0; do rc-update add $s boot >/dev/null 2>&1; done
+for s in a11-screen a11-wifi a11-zram a11-battery a11-automount local sshd; do rc-update add $s default >/dev/null 2>&1; done
+# replaced or useless on this device:
+#  backlight (no /sys/class/backlight), nftables (kernel has no nf_tables -> a11-firewall),
+#  postmarketos-zram-swap (modprobe zram fails, zram is built in -> a11-zram), swapfile,
+#  systemd-sysusers (fails, nothing to do), hwclock (RTC not writable -> swclock)
+rc-update del backlight default >/dev/null 2>&1
+rc-update del nftables default >/dev/null 2>&1
+rc-update del postmarketos-zram-swap default >/dev/null 2>&1
+rc-update del swapfile default >/dev/null 2>&1
+rc-update del systemd-sysusers sysinit >/dev/null 2>&1
+rc-update del hwclock boot >/dev/null 2>&1
+# boot log in /var/log/rc.log
+grep -q '^rc_logger=' /etc/rc.conf 2>/dev/null || echo 'rc_logger="YES"' >> /etc/rc.conf
+exit 0

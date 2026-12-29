@@ -1,0 +1,2 @@
+# full CPU responsiveness while a USB (OTG) device is attached, deep idle otherwise
+ACTION=="add|remove", SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", RUN+="/usr/libexec/a11-usb-perf"

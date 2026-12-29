@@ -1,0 +1,5 @@
+#!/bin/sh
+grep -q '^rc_need="!net"' /etc/conf.d/sshd 2>/dev/null || echo 'rc_need="!net"' >> /etc/conf.d/sshd
+for s in a11-power a11-firewall; do rc-update add $s boot >/dev/null 2>&1; done
+for s in a11-screen a11-wifi a11-zram a11-battery a11-automount; do rc-update add $s default >/dev/null 2>&1; done
+exit 0

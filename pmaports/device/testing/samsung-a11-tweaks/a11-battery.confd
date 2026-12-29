@@ -1,0 +1,3 @@
+# yes: stop charging at 70%, resume below 60% (charge current max 500mA)
+# no : normal charging to 100%
+BATTERY_PROTECT=yes

@@ -1,0 +1,135 @@
+#!/bin/sh
+# a11-automount add|remove <kernel-name> [--bg]   (called by udev and by /etc/init.d/a11-automount)
+# Mounts external filesystems at /media/<LABEL>, owned by $MOUNT_USER.
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+ACT=$1
+DEV=$2
+LOG=/var/log/a11-automount.log
+STATE=/run/a11-automount
+LOCK=/run/a11-automount.lock
+MOUNT_USER=user
+[ -r /etc/conf.d/a11-automount ] && . /etc/conf.d/a11-automount
+
+case "$DEV" in
+	sd[a-z]*|mmcblk[0-9]*) ;;
+	*) exit 0 ;;
+esac
+
+# udev must not wait for us: re-run ourselves detached
+if [ "$3" != "--bg" ]; then
+	setsid "$0" "$ACT" "$DEV" --bg </dev/null >/dev/null 2>&1 &
+	exit 0
+fi
+
+log() {
+	echo "$(date '+%F %T') $DEV: $*" >> "$LOG"
+	logger -t a11-automount "$DEV: $*" 2>/dev/null
+}
+
+rootfs_rw() {
+	awk '$2=="/"{print $4}' /proc/mounts | tr ',' '\n' | grep -qx rw
+}
+
+# Positive check that the parent disk is a removable/external one.
+# Refuses: eMMC (mmc type != SD), any disk backing a loop device, any disk with holders.
+is_external() {
+	local p disk l bf h
+	p=$(readlink -f "/sys/class/block/$DEV") || return 1
+	if [ -e "$p/partition" ]; then disk=${p%/*}; disk=${disk##*/}; else disk=${p##*/}; fi
+	case "$disk" in
+		mmcblk*) [ "$(cat "/sys/block/$disk/device/type" 2>/dev/null)" = SD ] || return 1 ;;
+		sd[a-z]*) ;;
+		*) return 1 ;;
+	esac
+	for l in /sys/block/loop*/loop/backing_file; do
+		[ -r "$l" ] || continue
+		bf=$(cat "$l" 2>/dev/null)
+		case "$bf" in "/dev/$disk"*) return 1 ;; esac
+	done
+	for h in /sys/block/"$disk"/holders /sys/block/"$disk"/"$disk"*/holders; do
+		[ -d "$h" ] && [ -n "$(ls -A "$h" 2>/dev/null)" ] && return 1
+	done
+	# never anything that holds / or /boot
+	awk '{print $1}' /proc/mounts | grep -q "^/dev/$disk" && \
+		awk '$2=="/" || $2=="/boot"{print $1}' /proc/mounts | grep -q "^/dev/$disk" && return 1
+	return 0
+}
+
+do_add() {
+	sleep 1
+	[ -b "/dev/$DEV" ] || exit 0
+	# early boot: rootfs still read-only -> the a11-automount service will do it later
+	rootfs_rw || exit 0
+	is_external || exit 0
+
+	local type label name mp uidn gidn fst opt base
+	type=$(blkid -p -o value -s TYPE "/dev/$DEV" 2>/dev/null)
+	[ -n "$type" ] || exit 0          # whole disk with partition table, empty, etc.
+	label=$(blkid -p -o value -s LABEL "/dev/$DEV" 2>/dev/null)
+
+	uidn=$(id -u "$MOUNT_USER" 2>/dev/null || echo 0)
+	gidn=$(id -g "$MOUNT_USER" 2>/dev/null || echo 0)
+	base="nosuid,nodev,noatime"
+	case "$type" in
+		vfat)  fst=vfat;  opt="$base,uid=$uidn,gid=$gidn,fmask=0113,dmask=0002,utf8,shortname=mixed,flush" ;;
+		exfat) fst=sdfat; opt="$base,uid=$uidn,gid=$gidn,fmask=0113,dmask=0002" ;;
+		ntfs)
+			[ -x /sbin/mount.ntfs-3g ] || command -v mount.ntfs-3g >/dev/null || { log "ntfs but ntfs-3g not installed"; exit 1; }
+			fst=ntfs-3g; opt="$base,uid=$uidn,gid=$gidn,umask=0002" ;;
+		ext2|ext3|ext4|f2fs) fst=$type; opt="$base" ;;
+		swap|crypto_LUKS|LVM2_member|linux_raid_member) exit 0 ;;
+		*) log "unsupported filesystem '$type', not mounted"; exit 1 ;;
+	esac
+
+	exec 9>"$LOCK"
+	flock 9
+	grep -q "^/dev/$DEV " /proc/mounts && exit 0
+
+	name=$(printf '%s' "$label" | tr -c 'A-Za-z0-9._-' '_' | tr -s '_' | sed 's/^[._]*//' | cut -c1-40)
+	[ -n "$name" ] || name=$DEV
+	mp="/media/$name"
+	# reuse an existing directory only if it is empty, not mounted and not one of Alpine's own (cdrom floppy usb)
+	case "$name" in cdrom|floppy|usb) name="${name}_$DEV"; mp="/media/$name" ;; esac
+	if [ -e "$mp" ] && { mountpoint -q "$mp" || [ -n "$(ls -A "$mp" 2>/dev/null)" ]; }; then
+		mp="/media/${name}_$DEV"
+	fi
+	if [ -e "$mp" ] && { mountpoint -q "$mp" || [ -n "$(ls -A "$mp" 2>/dev/null)" ]; }; then
+		log "mountpoint $mp busy, not mounted"; exit 1
+	fi
+
+	mkdir -p "$STATE" || exit 1
+	{ [ -d "$mp" ] || mkdir -p "$mp"; } && : > "$STATE/dir:${mp#/media/}" || { log "cannot create $mp"; exit 1; }
+	if mount -t "$fst" -o "$opt" "/dev/$DEV" "$mp" 2>>"$LOG"; then
+		log "mounted $type at $mp"
+	elif mount -t "$fst" -o "$opt,ro" "/dev/$DEV" "$mp" 2>>"$LOG"; then
+		log "mounted $type READ-ONLY at $mp (filesystem dirty or unsupported for write)"
+	else
+		[ -e "$STATE/dir:${mp#/media/}" ] && rmdir "$mp" 2>/dev/null && rm -f "$STATE/dir:${mp#/media/}"
+		log "mount FAILED ($type)"
+		exit 1
+	fi
+	echo "$mp" > "$STATE/$DEV"
+}
+
+do_remove() {
+	local m saved
+	exec 9>"$LOCK"
+	flock 9
+	saved=$(cat "$STATE/$DEV" 2>/dev/null)
+	# only unmount what /proc/mounts says is mounted from this device
+	for m in $(awk -v d="/dev/$DEV" '$1==d{print $2}' /proc/mounts); do
+		umount -l "$m" 2>>"$LOG" && log "unplugged, unmounted $m"
+	done
+	# remove the directory only if we created it and nothing is mounted there now
+	if [ -n "$saved" ] && [ -e "$STATE/dir:${saved#/media/}" ] && ! mountpoint -q "$saved"; then
+		rmdir "$saved" 2>/dev/null && rm -f "$STATE/dir:${saved#/media/}"
+	fi
+	rm -f "$STATE/$DEV"
+}
+
+case "$ACT" in
+	add) do_add ;;
+	remove) do_remove ;;
+esac
+exit 0

@@ -1,0 +1,3 @@
+# Masks the system rule of the same name: v4l_id opens the venus video codec node, which
+# makes the kernel wait ~2 min for the missing venus.mdt firmware and stalls boot.
+# Not needed on this console server.

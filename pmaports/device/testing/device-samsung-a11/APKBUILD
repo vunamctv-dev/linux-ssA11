@@ -1,0 +1,29 @@
+# Reference: <https://postmarketos.org/devicepkg>
+maintainer=""
+pkgname=device-samsung-a11
+pkgdesc="Samsung Galaxy A11"
+pkgver=1
+pkgrel=2
+url="https://nura.eco"
+license="MIT"
+arch="aarch64"
+options="!check !archcheck"
+depends="
+	postmarketos-base
+	linux-samsung-a11
+	mkbootimg
+"
+makedepends="devicepkg-dev"
+source="deviceinfo"
+
+build() {
+	devicepkg_build $startdir $pkgname
+}
+
+package() {
+	devicepkg_package $startdir $pkgname
+}
+
+sha512sums="
+91fb15c51bf2caa58eaf66d7be10e36b3396aefae456f9ce8f555424b884a763842b9620ae94ca342402ce87d2c93834d48d852fb61f12fb147f4f2cf1dae49d  deviceinfo
+"

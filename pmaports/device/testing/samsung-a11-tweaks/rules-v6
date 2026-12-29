@@ -1,0 +1,19 @@
+# A11 server firewall (IPv6) - loaded by /etc/init.d/a11-firewall via ip6tables-legacy-restore
+*filter
+:INPUT DROP [0:0]
+:FORWARD DROP [0:0]
+:OUTPUT ACCEPT [0:0]
+-A INPUT -i lo -j ACCEPT
+# ICMPv6 (neighbour discovery, RA, PMTU) must come before the INVALID drop
+-A INPUT -p ipv6-icmp -j ACCEPT
+-A INPUT -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+-A INPUT -m conntrack --ctstate INVALID -j DROP
+-A INPUT -i rndis0 -j ACCEPT
+-A INPUT -i usb0 -j ACCEPT
+-A INPUT -p udp -s fe80::/10 --dport 546 -j ACCEPT
+-A INPUT -p tcp --dport 22 -m conntrack --ctstate NEW -m hashlimit --hashlimit-name ssh6 --hashlimit-mode srcip --hashlimit-above 30/minute --hashlimit-burst 30 -j DROP
+# SSH only from link-local and ULA (local) addresses; global IPv6 from the Internet is blocked
+-A INPUT -p tcp --dport 22 -s fe80::/10,fc00::/7 -j ACCEPT
+# refuse other SSH quickly instead of hanging
+-A INPUT -p tcp --dport 22 -j REJECT --reject-with tcp-reset
+COMMIT

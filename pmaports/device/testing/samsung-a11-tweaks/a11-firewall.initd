@@ -1,0 +1,36 @@
+#!/sbin/openrc-run
+description="A11 server firewall (iptables-legacy; kernel has no nftables)"
+RULES4=/etc/a11-firewall/rules-v4
+RULES6=/etc/a11-firewall/rules-v6
+
+depend() {
+	provide firewall
+	before net networkmanager
+	after sysctl
+}
+
+open_all() {
+	for t in iptables-legacy ip6tables-legacy; do
+		$t -P INPUT ACCEPT; $t -P FORWARD ACCEPT; $t -P OUTPUT ACCEPT
+		$t -F; $t -X
+	done
+}
+
+start() {
+	ebegin "Loading A11 firewall"
+	iptables-legacy-restore < "$RULES4" && ip6tables-legacy-restore < "$RULES6"
+	local rc=$?
+	if [ $rc -ne 0 ]; then
+		# never leave a half-loaded ruleset: fall back to open so SSH stays reachable
+		open_all
+		eend 1 "rules failed to load, firewall left OPEN"
+		return 1
+	fi
+	eend 0
+}
+
+stop() {
+	ebegin "Stopping A11 firewall (opening all)"
+	open_all
+	eend 0
+}

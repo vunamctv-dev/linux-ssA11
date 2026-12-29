@@ -1,0 +1,3 @@
+# zram swap size in MB and compression algorithm
+ZRAM_SIZE_MB=1536
+ZRAM_ALGO=zstd

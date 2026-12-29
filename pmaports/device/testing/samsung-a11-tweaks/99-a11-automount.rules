@@ -1,0 +1,4 @@
+# Auto-mount USB drives / external disks / microSD (never the internal eMMC; the helper re-checks)
+ACTION=="add", SUBSYSTEM=="block", KERNEL=="sd*|mmcblk[0-9]*", RUN+="/usr/libexec/a11-automount add %k"
+ACTION=="change", SUBSYSTEM=="block", KERNEL=="sd*|mmcblk[0-9]*", ENV{ID_FS_TYPE}=="?*", RUN+="/usr/libexec/a11-automount add %k"
+ACTION=="remove", SUBSYSTEM=="block", KERNEL=="sd*|mmcblk[0-9]*", RUN+="/usr/libexec/a11-automount remove %k"

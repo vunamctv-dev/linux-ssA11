@@ -1,0 +1,22 @@
+# A11 server firewall (IPv4) - loaded by /etc/init.d/a11-firewall via iptables-legacy-restore
+*filter
+:INPUT DROP [0:0]
+:FORWARD DROP [0:0]
+:OUTPUT ACCEPT [0:0]
+-A INPUT -i lo -j ACCEPT
+-A INPUT -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
+-A INPUT -m conntrack --ctstate INVALID -j DROP
+# USB cable network (physical access = trusted)
+-A INPUT -i rndis0 -j ACCEPT
+-A INPUT -i usb0 -j ACCEPT
+# DHCP replies
+-A INPUT -p udp --sport 67 --dport 68 -j ACCEPT
+# ping, rate limited
+-A INPUT -p icmp --icmp-type echo-request -m limit --limit 5/second --limit-burst 20 -j ACCEPT
+# SSH: max 30 new connections/minute per source IP
+-A INPUT -p tcp --dport 22 -m conntrack --ctstate NEW -m hashlimit --hashlimit-name ssh4 --hashlimit-mode srcip --hashlimit-above 30/minute --hashlimit-burst 30 -j DROP
+# SSH only from local networks (LAN, direct cable link-local); never from the Internet
+-A INPUT -p tcp --dport 22 -s 192.168.0.0/16,10.0.0.0/8,172.16.0.0/12,169.254.0.0/16 -j ACCEPT
+# refuse other SSH quickly instead of hanging
+-A INPUT -p tcp --dport 22 -j REJECT --reject-with tcp-reset
+COMMIT

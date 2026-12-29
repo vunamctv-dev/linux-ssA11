@@ -1,0 +1,28 @@
+#!/bin/sh
+# Bring up WiFi on the Galaxy A11: boot the WCNSS (pronto) core, then load the
+# prima 3.0.11.85.9 driver built together with this kernel (wlan.ko).
+# Watch: dmesg | grep -i -E "wcnss|pil|wlan"
+[ "$(id -u)" = 0 ] || { echo "run as root: sudo a11-wifi-load"; exit 1; }
+if grep -q "^wlan " /proc/modules; then echo "wlan already loaded"; exit 0; fi
+KO=/usr/lib/modules-a11/wlan.ko
+[ -f "$KO" ] || { echo "$KO missing"; exit 1; }
+# 1) The vendor kernel only starts WCNSS when userspace opens /dev/wcnss_wlan
+#    (Android does this in wcnss-service).
+[ -c /dev/wcnss_wlan ] || { echo "/dev/wcnss_wlan missing"; exit 1; }
+exec 3<>/dev/wcnss_wlan
+echo "opened /dev/wcnss_wlan, waiting for WCNSS firmware..."
+sleep 3
+# 2) Load the driver (built against this exact kernel, no forcing).
+insmod "$KO" || { echo "insmod failed, see dmesg"; exit 1; }
+[ -w /sys/module/wlan/parameters/fwpath ] && echo sta > /sys/module/wlan/parameters/fwpath || true
+# 3) Wait up to 30 s for wlan0.
+i=0
+while [ $i -lt 30 ]; do
+	if ip link show wlan0 >/dev/null 2>&1; then
+		echo "wlan0 is up. Connect: sudo nmcli device wifi connect <SSID> password <PASS>"
+		exit 0
+	fi
+	sleep 1; i=$((i + 1))
+done
+echo "wlan0 did not appear in 30 s; check: dmesg | grep -i -E \"wcnss|pil|wlan\""
+exit 1

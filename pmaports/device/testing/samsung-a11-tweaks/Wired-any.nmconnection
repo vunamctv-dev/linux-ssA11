@@ -1,0 +1,17 @@
+[connection]
+id=Wired (any)
+uuid=3f1c2a6e-8d4b-4f7a-9c11-a11a11a11a11
+type=ethernet
+autoconnect=true
+autoconnect-priority=-10
+
+[match]
+interface-name=!rndis0;!usb0;
+
+[ipv4]
+method=auto
+link-local=4
+
+[ipv6]
+method=auto
+addr-gen-mode=stable-privacy

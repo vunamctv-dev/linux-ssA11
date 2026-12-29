@@ -1,0 +1,29 @@
+#!/bin/sh
+# usb-eject [sdX ...]  - safely unmount and detach external USB drive(s). Run as root (sudo).
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+[ "$(id -u)" = 0 ] || { echo "Chay voi quyen root: sudo usb-eject $*"; exit 1; }
+if [ $# -gt 0 ]; then disks="$*"; else disks=$(cd /sys/block && ls -d sd* 2>/dev/null); fi
+[ -n "$disks" ] || { echo "Khong co o USB nao."; exit 0; }
+sync
+rc=0
+for d in $disks; do
+	d=${d#/dev/}; d=${d%%[0-9]*}
+	case "$d" in sd[a-z]*) ;; *) echo "Bo qua $d (chi ho tro o USB sdX)"; continue ;; esac
+	[ -d "/sys/block/$d" ] || { echo "$d: khong ton tai"; rc=1; continue; }
+	fail=0
+	for m in $(awk -v d="/dev/$d" '$1 ~ ("^" d "[0-9]*$"){print $2}' /proc/mounts | sort -r); do
+		if umount "$m"; then
+			echo "Da go $m"
+			if [ -e "/run/a11-automount/dir:${m#/media/}" ]; then
+				rmdir "$m" 2>/dev/null && rm -f "/run/a11-automount/dir:${m#/media/}"
+			fi
+		else
+			echo "LOI: $m dang duoc dung (dong file / thoat khoi thu muc roi thu lai)"; fail=1
+		fi
+	done
+	if [ $fail -ne 0 ]; then rc=1; continue; fi
+	rm -f /run/a11-automount/"$d" /run/a11-automount/"$d"[0-9]*
+	echo 1 > "/sys/block/$d/device/delete" 2>/dev/null
+	echo "$d: da thao an toan, co the rut ra."
+done
+exit $rc

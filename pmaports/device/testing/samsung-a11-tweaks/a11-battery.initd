@@ -1,0 +1,23 @@
+#!/sbin/openrc-run
+description="A11 battery protection (Samsung store_mode: hold charge at ~60-70%)"
+NODE=/sys/class/power_supply/battery/store_mode
+
+depend() {
+	after sysfs
+}
+
+start() {
+	ebegin "Battery protection: ${BATTERY_PROTECT:=yes}"
+	[ -w "$NODE" ] || { eend 1 "$NODE missing"; return 1; }
+	if [ "$BATTERY_PROTECT" = "yes" ]; then
+		echo 1 > "$NODE"
+	else
+		echo 0 > "$NODE"
+	fi
+	eend $?
+}
+
+stop() {
+	# keep the setting while the phone is off; disabling is done via conf.d + restart
+	return 0
+}

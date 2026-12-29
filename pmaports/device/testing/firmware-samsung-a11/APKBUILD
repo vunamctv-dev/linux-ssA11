@@ -1,0 +1,45 @@
+# Proprietary WiFi firmware and driver extracted from the user's own SM-A115F (A115FXXU4CWC1).
+# Local package only - not for redistribution.
+maintainer=""
+pkgname=firmware-samsung-a11
+pkgver=1
+pkgrel=3
+pkgdesc="Samsung Galaxy A11 WCNSS/pronto WiFi firmware and WiFi loader"
+url="https://opensource.samsung.com"
+arch="aarch64"
+license="proprietary"
+options="!check !strip !archcheck !tracedeps"
+_fw="wcnss.mdt wcnss.b00 wcnss.b01 wcnss.b02 wcnss.b04 wcnss.b06 wcnss.b09 wcnss.b10 wcnss.b11 wcnss.b12"
+_prima="WCNSS_cfg.dat WCNSS_qcom_cfg.ini WCNSS_qcom_wlan_nv.bin WCNSS_wlan_dictionary.dat"
+source="$_fw $_prima a11-wifi-load"
+
+package() {
+	local f d
+	for d in /lib/firmware/postmarketos /lib/firmware; do
+		for f in $_fw; do
+			install -Dm644 "$srcdir/$f" "$pkgdir$d/$f"
+		done
+		for f in $_prima; do
+			install -Dm644 "$srcdir/$f" "$pkgdir$d/wlan/prima/$f"
+		done
+	done
+	install -Dm755 "$srcdir/a11-wifi-load" "$pkgdir/usr/bin/a11-wifi-load"
+}
+
+sha512sums="
+8f909314e473893eacd88e86b70ba1b3fe8468d52acd88f623a60f4925a38d03dcd3091232f5b966495227f4fa2bfacbd3cf034e936f46454c10ebe5378fa657  wcnss.mdt
+143489eb6e3872778cbbeda4f0f467e0ba8e8d4cc2958b44a961b979e5758b20e624a1fc7dad34801c4259ee9ba7c2c654e90d89e2a9f3783de875f399eca9ea  wcnss.b00
+b1358cb69d212064b2837e45d94a7fd6be418c48c0ed9f7c6f09e7189ff485033e647df3e726b9062a34cd2a4aa1a92852f1a7704f6a5c38438b4477289c8f3f  wcnss.b01
+65f0f46ab22699defa693a5bc03e03808af8850c0ac65581a64434ad6e844266548f51eab41d06ce3c2ad8c60f06ab20d43bc76847fb807cecb7f89beab68434  wcnss.b02
+8009870f3a6bd9084ab1369500c2fca5f7612e6673937ed919e7ed9d2fdc1fa78fe3167c5f47af7456735613d24aefd34b53e9a72c3191887415031a43a8c455  wcnss.b04
+b27b99e615ac9e2752a5052b1883f4a1ec7b56d6c0cc1a5c45767fdebcfe6483afe2301bb5d1dd9882a8e65acf8c1ad745c765f8942f2a9be92041f20bc2da56  wcnss.b06
+2146aa8ab60c48acff43ae8c33c5da4c2586f20a39f8f1308aefb6f833b758ad7158bd5e9a386e45feba446f33855d393857b557fe8ba6fe52364e7a7af3be9b  wcnss.b09
+72ad72330970cb64211580c4905c3609235c807b15ef3afd180abb1c53692d8b1d589267c6ce4d159d6d621723edcb6121dafe0074dd7c08541a2e1b4d3f6196  wcnss.b10
+8a8f52b7cb06a2c78e980c75c794a64bd67e085ed52478e9f1aa734493f3e074b1f810eaff4760120b6c1a8d69a866e00fd43d414b8c85d1cc5117b6052db6c3  wcnss.b11
+f4efd6314b24cb6a1cccc0c3c1621eacf08f98bfe47ce6420d9a6ed61a8199bfacf289ee53da668743e4936167a89cbc77ebe413f0d0b1115f62ca8b64e9caa0  wcnss.b12
+fb92214f928143228c0683934342ceff11f19bec0581684e98e155262bed03f51c21a21881ec03316f917c127b607a2943efea4847b908f1c02864a1e507fb50  WCNSS_cfg.dat
+a73a520df36f246f2603d1a1570e2bc684a3c94253995d68f7659be896ddd24edfd7bb482ea48de7f18ffde6257b8485a4af96554c9b47e4997226cb26ae4f98  WCNSS_qcom_cfg.ini
+6afa9f3fcc99e9feebc3bc8dfd13cf1bdbf4fe8cf114c50290d1ef01bc13bd230ee762eb7c9469bad5f51dd41df5a53cd580fb1be84122ad9b065be4cbffe62c  WCNSS_qcom_wlan_nv.bin
+0fed5c6d3ca97e28d17a057e4286fe065894efe2e9e31414c44efc552f87024656cdc9ca60fd6cb3fd8e67902d1a2804c66a32b80953c5565bb5962aa5424e07  WCNSS_wlan_dictionary.dat
+8c66c70a1d29f4ccea9d54b4ca2dc674006bb34f6763b4da6c0c150c5d986f2f71821d08905d306894e16b0e1b256896ed656064770d9b32516e02feb589be5c  a11-wifi-load
+"

@@ -1,0 +1,5 @@
+#!/bin/sh
+# USB cable network (RNDIS gadget): phone is 172.16.42.1, unudhcpd.rndis0 gives the PC 172.16.42.2
+ip link set rndis0 up 2>/dev/null
+ip addr add 172.16.42.1/16 dev rndis0 2>/dev/null
+exit 0

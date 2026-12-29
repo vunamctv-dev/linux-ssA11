@@ -1,0 +1,39 @@
+#!/sbin/openrc-run
+description="zram swap for A11 (zram is built into the kernel, no modprobe)"
+
+depend() {
+	need localmount
+	after bootmisc
+}
+
+start() {
+	ebegin "Starting zram swap (${ZRAM_SIZE_MB:=1536}M ${ZRAM_ALGO:=zstd})"
+	if grep -q '^/dev/zram' /proc/swaps; then
+		eend 0
+		return 0
+	fi
+	local dev algo
+	for algo in "$ZRAM_ALGO" lz4 lzo; do
+		dev=$(zramctl -f -a "$algo" -s "${ZRAM_SIZE_MB}M" 2>/dev/null) && break
+		dev=
+	done
+	[ -n "$dev" ] || { eend 1 "zramctl failed"; return 1; }
+	if mkswap "$dev" >/dev/null && swapon -p 300 "$dev"; then
+		eend 0
+	else
+		echo 1 > "/sys/block/${dev#/dev/}/reset" 2>/dev/null
+		eend 1 "mkswap/swapon failed"
+	fi
+}
+
+stop() {
+	ebegin "Stopping zram swap"
+	local d
+	for d in $(awk '/^\/dev\/zram/{print $1}' /proc/swaps); do
+		swapoff "$d" 2>/dev/null
+		# reset only (keep the device node; zramctl -r would hot-remove it)
+		echo 1 > "/sys/block/${d#/dev/}/reset" 2>/dev/null
+	done
+	# failures here only matter at shutdown, where RAM is discarded anyway
+	eend 0
+}
