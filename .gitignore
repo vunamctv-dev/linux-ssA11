@@ -14,3 +14,6 @@ out/
 Kernel.tar.gz
 *.ko
 .env
+
+# local Drive bundle (backups, firmware, kernel binaries) - never commit
+_drive-upload/

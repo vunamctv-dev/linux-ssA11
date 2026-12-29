@@ -1,26 +1,49 @@
-# Phần cứng
+# Hardware
 
-Samsung Galaxy A11 SM-A115F/DS: Snapdragon 450 (msm8953, 8× Cortex-A53, tối đa 1.8 GHz), RAM 3 GB
-(2.8 GB dùng được), eMMC 32 GB, màn hình 720x1560.
+Samsung Galaxy A11 SM-A115F/DS: Snapdragon 450 (msm8953, 8× Cortex-A53, up to 1.8 GHz), 3 GB RAM
+(2.8 GB usable), 32 GB eMMC, 720x1560 display, 4000 mAh battery.
 
-| Bộ phận | Trạng thái | Ghi chú |
+| Component | Status | Notes |
 |---|---|---|
-| CPU 8 nhân, cpufreq | ✅ | schedutil, rảnh 652 MHz |
+| 8-core CPU, cpufreq | ✅ | schedutil, 652 MHz when idle |
 | RAM, zram | ✅ | zram 1.5 GB zstd |
-| eMMC | ✅ | rootfs trong userdata (~23 GB) |
-| Màn hình (fb0) | ✅ | chỉ vẽ chữ trực tiếp, **không fbcon** |
-| Đèn nền | ✅ | `/sys/class/leds/lcd-backlight` |
-| Nút nguồn / Vol− (qpnp_pon), Vol+ (gpio_keys) | ✅ | nút nguồn do a11-screen xử lý |
-| Rung | ✅ | `/sys/class/leds/vibrator` |
-| Cảm ứng (fts_ts) | ⚪ | driver lên, không dùng |
-| WiFi 2.4 GHz (WCNSS/pronto) | ✅ | prima 3.0.11.85.9 tự build |
+| eMMC | ✅ | rootfs inside userdata (~23 GB) |
+| Display (fb0) | ✅ | text drawn directly into the framebuffer, **no fbcon** |
+| Backlight | ✅ | `/sys/class/leds/lcd-backlight` |
+| Power key / Vol− (qpnp_pon), Vol+ (gpio_keys) | ✅ | the power key is handled by a11-screen |
+| Vibrator | ✅ | `/sys/class/leds/vibrator` |
+| Touchscreen (fts_ts) | ⚪ | driver loads, not used |
+| WiFi 2.4 GHz (WCNSS/pronto) | ✅ | self-built prima 3.0.11.85.9 |
 | USB gadget (RNDIS) | ✅ | 172.16.42.1 ↔ PC 172.16.42.2 |
-| USB OTG host | ✅ | USB stick, ổ cứng, USB-LAN, bàn phím; ~22 MB/s |
-| Pin, sạc | ✅ | dung lượng/nhiệt độ/dòng; giới hạn 60–70 % |
-| Cảm biến nhiệt | ✅ | thermal zones "apc*" |
-| microSD | ⚪ | khe có. Automount hỗ trợ (chỉ nhận thẻ loại SD, không bao giờ eMMC), chưa thử |
-| Bluetooth | ❌ | chưa cấu hình |
-| Âm thanh | ❌ | không có sound card |
-| Modem 4G, GPS | ❌ | modem để offline |
-| Camera, GPU, video (venus) | ❌ | không cần cho server |
-| RTC | ❌ | không ghi được → swclock + NTP |
+| USB OTG host | ✅ | USB sticks, disks, USB-Ethernet, keyboards; ~22 MB/s |
+| Battery, charger | ✅ | capacity/temperature/current; 60–70 % limit |
+| Thermal sensors | ✅ | "apc*" thermal zones |
+| microSD | ⚪ | slot present. Automount supports it (SD-type cards only, never eMMC), not tested |
+| Bluetooth | ❌ | not configured |
+| Audio | ❌ | no sound card |
+| 4G modem, GPS | ❌ | modem kept offline |
+| Camera, GPU, video (venus) | ❌ | not needed for a server |
+| RTC | ❌ | not writable → swclock + NTP |
+
+✅ works · ⚪ present but unused or untested · ❌ not working / not configured
+
+## Measured numbers
+
+| What | Value |
+|---|---|
+| Idle current | ~86 mA (~0.35 W), was ~330 mA before power tuning |
+| Display on after power-up | ~10 s |
+| SSH over WiFi after power-up | ~45 s |
+| USB drive write / read (exFAT) | ~22 MB/s / ~14 MB/s through the filesystem, ~24 MB/s raw |
+| Free RAM after boot | ~2.6 GB |
+
+## Partitions that matter (SM-A115F)
+
+| Partition | Device | Used for |
+|---|---|---|
+| boot | `mmcblk0p62` | Linux kernel + initramfs (boot.img) |
+| userdata | `mmcblk0p78` | Linux root filesystem (a disk image, mounted via loop) |
+| efs, sec_efs | | IMEI, never touched |
+| persist, apnhlos | | WiFi calibration and firmware source, read only |
+
+Always use `/dev/disk/by-partlabel/<name>` rather than the numbers, in case your phone differs.

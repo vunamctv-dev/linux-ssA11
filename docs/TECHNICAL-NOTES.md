@@ -1,77 +1,105 @@
-# Ghi chú kỹ thuật: những cái bẫy đã gặp
+# Technical notes: the traps we hit
 
-## WiFi: module Samsung không bao giờ khớp ABI
+These are the problems found while porting, and why the code looks the way it does.
 
-- Nạp `pronto_wlan.ko` có sẵn của Samsung (kể cả `insmod -f`) làm kernel panic: *Unable to handle kernel paging request*.
-- Mã nguồn kernel Samsung công bố **khác** bản họ build thật. `/proc/config.gz` của Android có các tuỳ chọn
-  không tồn tại trong mã nguồn (SEC_MM, KSWAPD_CPU, SGL_ALLOC, CRYPTO_ACOMP2, USB_F_SS_MON_GADGET…).
-  Vì vậy CRC symbol luôn lệch. Đã thử đưa config về giống bản gốc mà vẫn lệch 81/279.
-- Cách giải: build **prima 3.0.11.85.9** (đúng phiên bản Samsung dùng) từ CodeLinaro, tag
-  `LA.UM.9.6.2.c28-03900-89xx.0`, cùng lúc với kernel. Kết quả: 273 symbol, 0 lệch (`tools/crccmp.py`).
-- Thư mục mã nguồn phải tên `qcom-opensource-prima`: Kbuild thấy chữ "opensource" thì bật `WLAN_OPEN_SOURCE`.
-- Kernel chỉ khởi động lõi WCNSS khi userspace **mở** `/dev/wcnss_wlan` (trên Android việc này do
-  wcnss-service làm). `a11-wifi-load` giữ fd mở, chờ 3 s, `insmod`, rồi ghi `sta` vào `fwpath`.
-- `wlan.ko` để ở `/usr/lib/modules-a11/`, không để ở `/lib/modules/<kver>/`. Nếu thư mục đó tồn tại,
-  mkinitfs đòi `modules.dep` và danh sách module mặc định mà kernel built-in này không có.
+## WiFi: Samsung's module never matches the ABI
 
-## Màn hình: không được dùng fbcon
+- Loading Samsung's own `pronto_wlan.ko` (even with `insmod -f`) panics the kernel: *Unable to handle kernel
+  paging request*.
+- The kernel source Samsung publishes **differs** from what they actually build. Android's `/proc/config.gz`
+  has options that do not exist in the source (SEC_MM, KSWAPD_CPU, SGL_ALLOC, CRYPTO_ACOMP2,
+  USB_F_SS_MON_GADGET…), so the symbol CRCs always differ. Even with the config matched as closely as possible,
+  81 of 279 symbols still mismatched.
+- The fix: build **prima 3.0.11.85.9** (the exact version Samsung ships) from CodeLinaro, tag
+  `LA.UM.9.6.2.c28-03900-89xx.0`, in the same build as the kernel. Result: 273 symbols, 0 mismatched
+  (`tools/crccmp.py`).
+- The source directory must be named `qcom-opensource-prima`: Kbuild turns on `WLAN_OPEN_SOURCE` when it sees
+  "opensource" in the path.
+- The kernel only boots the WCNSS core when userspace **opens** `/dev/wcnss_wlan` (on Android, wcnss-service
+  does this). `a11-wifi-load` keeps the fd open, waits 3 s, runs `insmod`, then writes `sta` to `fwpath`.
+- `wlan.ko` lives in `/usr/lib/modules-a11/`, not `/lib/modules/<kver>/`. If that directory exists, mkinitfs
+  expects `modules.dep` and a default module list, which this all-built-in kernel does not have.
 
-- Panel txd13 ft8165 720x1560, video mode, MDSS fb0 32 bpp.
-- Gắn fbcon (`FBIOPUT_CON2FBMAP`) làm **máy treo cứng**: fbcon giữ khoá console, còn MDSS chờ commit mãi.
-- Vì vậy `a11-screen` vẽ chữ thẳng vào `/dev/fb0`: font 8x16 phóng x3, double buffer, unblank + pan một lần.
-  Panel ở video mode nên chỉ cần ghi vào bộ nhớ là hiện.
-- Nút nguồn nằm trên `qpnp_pon`. `a11-screen` chiếm thiết bị này (EVIOCGRAB), nên elogind được đặt bỏ qua nút nguồn.
+## Display: fbcon must not be used
 
-## Khởi động chậm (~2 phút)
+- Panel: txd13 ft8165, 720x1560, video mode, MDSS fb0 at 32 bpp.
+- Attaching fbcon (`FBIOPUT_CON2FBMAP`) **hard-locks the phone**: fbcon holds the console lock while MDSS waits
+  for a commit forever.
+- So `a11-screen` draws text straight into `/dev/fb0`: an 8x16 font scaled x3, double buffered, one unblank +
+  pan at start. The panel runs in video mode, so writing to memory is enough to show it.
+- The power key is on `qpnp_pon`. `a11-screen` grabs that device (EVIOCGRAB), so elogind is told to ignore the
+  power key (`50-a11-powerkey.conf`).
 
-udev `v4l_id` mở node video của venus, nên kernel ngồi chờ firmware `venus.mdt` (không có) cho tới khi hết hạn.
-Cách sửa: thêm một file rỗng `/etc/udev/rules.d/60-persistent-v4l.rules`. Màn hình giờ lên sau khoảng 10 s.
+## Slow boot (~2 minutes)
 
-## Đồng hồ
+udev's `v4l_id` opens the venus video node, which makes the kernel wait for the `venus.mdt` firmware (missing)
+until it times out. The fix: an empty `/etc/udev/rules.d/60-persistent-v4l.rules` overrides the stock rule.
+The display now comes up after about 10 s.
 
-- Máy không có RTC dùng được: `hwclock` đọc ra năm 1973/2019 và không ghi được.
-- Đã thay bằng `swclock`, lưu giờ lúc tắt máy vào `/var/lib/misc/openrc-shutdowntime`. chrony (có sẵn trong postmarketOS) có
-  sẵn `makestep 1 -1`, nên chỉnh lại giờ ngay khi có mạng.
-- Bẫy: OpenRC bỏ qua service được tạo lúc đồng hồ đang sai. Cách chữa: `touch` file init rồi `rc-update -u`.
-- Bẫy: chạy `swclock` khi máy đang hoạt động sẽ kéo lùi giờ. Cách chữa: `rc-service chronyd restart`.
+## Clock
 
-## Tiết kiệm điện và USB
+- The phone has no usable RTC: `hwclock` reads back 1973 or 2019 and cannot write.
+- It is replaced by `swclock`, which saves the time at shutdown in `/var/lib/misc/openrc-shutdowntime`.
+  chrony (included in postmarketOS) comes with `makestep 1 -1`, so the time is corrected as soon as the network
+  is up.
+- Trap: OpenRC ignores services created while the clock was wrong. Fix: `touch` the init file, then
+  `rc-update -u`.
+- Trap: running `swclock` while the system is up moves the clock backwards. Fix: `rc-service chronyd restart`.
 
-- Cmdline gốc có `lpm_levels.sleep_disabled=1`. Bình thường Android xoá cờ này sau khi boot.
-  `a11-power` ghi 0, cộng với governor schedutil: dòng tiêu thụ lúc rảnh giảm từ khoảng 330 mA xuống khoảng 86 mA.
-- Khi CPU nghỉ sâu, tốc độ USB host chỉ còn khoảng 5 MB/s (thay vì 24 MB/s), do độ trễ ngắt.
-  `a11-usb-perf` (udev) tắt nghỉ sâu khi có thiết bị USB cắm vào.
-- Không dùng suspend, vì suspend sẽ làm mất SSH.
+## Power saving and USB
 
-## Mạng / bảo mật
+- The stock cmdline contains `lpm_levels.sleep_disabled=1`. Android normally clears this flag after boot.
+  `a11-power` writes 0 and sets the schedutil governor: idle current drops from about 330 mA to about 86 mA.
+- With CPU deep idle on, USB host speed drops to about 5 MB/s (instead of 24 MB/s) because of interrupt latency.
+  `a11-usb-perf` (called from udev) turns deep idle off while any USB device is plugged in, and back on when the
+  last one is removed.
+- Suspend is not used, because it would drop SSH.
 
-- Kernel **không có nf_tables**: service `nftables` luôn lỗi. Dùng `iptables-legacy`; lệnh `iptables` thường
-  trỏ tới backend nft nên không chạy.
-- Không có `xt_recent`. Giới hạn SSH dùng `hashlimit`, 30 kết nối mới mỗi phút cho mỗi IP.
-- ICMPv6 phải được ACCEPT **trước** luật DROP INVALID. Trên 4.9, gói ND bị xếp vào INVALID.
-- Keyfile NetworkManager phải ghi `ipv4.link-local=4`. Chữ `fallback` bị bỏ qua mà không báo lỗi.
-- `PerSourcePenalties` (OpenSSH ≥ 9.8) có thể chặn tạm chính IP của bạn. Cáp USB được miễn.
+## Network and security
+
+- The kernel has **no nf_tables**: the `nftables` service always fails. Use `iptables-legacy`; the plain
+  `iptables` command points to the nft backend and does not work.
+- There is no `xt_recent`. SSH rate limiting uses `hashlimit`: 30 new connections per minute per IP.
+- ICMPv6 must be ACCEPTed **before** the DROP INVALID rule. On 4.9, neighbour discovery packets are classed as
+  INVALID, and IPv6 breaks without this.
+- NetworkManager keyfiles must say `ipv4.link-local=4`. The string `fallback` is ignored without any error.
+- `PerSourcePenalties` (OpenSSH ≥ 9.8, on by default) can temporarily block your own IP after failed logins.
+  The USB cable network is exempt, so it always works as a recovery path.
+- A `Match` block inside an sshd drop-in file only applies within that file.
 
 ## zram
 
-Service gốc `postmarketos-zram-swap` gọi `modprobe zram` dưới `set -e`. zram đã built-in và không có
-`/lib/modules`, nên `modprobe` lỗi và script dừng ngay. `a11-zram` dùng `zramctl` trực tiếp, và khi dừng thì reset
-thiết bị (`zramctl -r` sẽ hot-remove luôn node).
+The stock `postmarketos-zram-swap` service calls `modprobe zram` under `set -e`. zram is built in and there is
+no `/lib/modules`, so `modprobe` fails and the script stops. `a11-zram` uses `zramctl` directly. On stop, it
+resets the device through sysfs (`echo 1 > /sys/block/zramN/reset`), because `zramctl -r` also hot-removes the
+device node.
 
-## Pin
+## Battery
 
-Driver `smb5-lib.c` (Huaqin/Samsung) có `store_mode`: ≥ 70 % thì ngắt nguồn vào (USB suspend), < 60 % thì sạc lại,
-và đặt FCC 500 mA. Driver reset giá trị này mỗi lần boot, nên `a11-battery` ghi lại.
+The `smb5-lib.c` driver (Huaqin/Samsung) has a `store_mode`: at ≥ 70 % it cuts input power (USB suspend),
+below 60 % it charges again, and it sets the charge current (FCC) to 500 mA. The driver resets the value at
+every boot, so `a11-battery` writes it again.
 
-## Phân vùng (SM-A115F)
+## USB automount
 
-BOOT = `mmcblk0p62` (64 MB), recovery p61, dtbo p27, vbmeta p17, userdata p78 (rootfs Linux, loop).
-Từ chính Linux có thể ghi BOOT bằng `dd` mà không cần Download mode.
+- udev on this system (systemd-udevd 251) runs in the same mount namespace as init, so a mount made from a udev
+  rule is visible system-wide. The work is done in a detached helper (`a11-automount`) so udev is never blocked.
+- exFAT is mounted with `-t sdfat` (Samsung's in-kernel driver). NTFS uses ntfs-3g.
+- Only `sd*` disks and SD-type MMC cards are ever mounted. The internal eMMC, any disk backing a loop device (the
+  rootfs) and any disk with holders are refused.
+- Stale mount directories under `/media` are removed on stop and empty ones are reused, so a drive keeps its
+  `/media/<LABEL>` path across reboots.
+
+## Partitions (SM-A115F)
+
+BOOT = `mmcblk0p62` (64 MB), recovery p61, dtbo p27, vbmeta p17, userdata p78 (Linux rootfs, loop).
+From Linux itself, BOOT can be written with `dd`, without Download mode.
 
 ## Bootloader
 
-- boot.img header v2, pagesize 2048, base 0x80000000. Dùng **DTB gốc ghép sẵn** (`samsung-a11-stock.dtb`, lấy từ
-  boot.img A115FXXU4CWC1) để bootloader vẫn áp được overlay trong phân vùng dtbo gốc.
-- `disable_skip_initramfs.patch`: cho kernel dùng ramdisk, vì Samsung bỏ qua nó khi `skip_initramfs`.
-- `mdss-panel-to-fb-var.patch` (Ion Agorria, dùng phổ biến trong pmaports): khi unblank, cập nhật luôn
-  `fb_info->mode` và modelist theo thông số panel, để chế độ màn hình fb0 không bị lệch.
+- boot.img header v2, pagesize 2048, base 0x80000000. It uses the **stock DTB** (`samsung-a11-stock.dtb`, taken
+  from the A115FXXU4CWC1 boot.img) so the bootloader can still apply the overlays in the stock dtbo partition.
+- `disable_skip_initramfs.patch`: makes the kernel use the ramdisk, which Samsung skips when `skip_initramfs`
+  is set.
+- `mdss-panel-to-fb-var.patch` (Ion Agorria, widely used in pmaports): on unblank, it also updates
+  `fb_info->mode` and the modelist from the panel timings, so the fb0 video mode is reported correctly.
