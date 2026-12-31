@@ -4,7 +4,7 @@
 maintainer=""
 pkgname=linux-samsung-a11
 pkgver=4.9.227
-pkgrel=6
+pkgrel=7
 pkgdesc="Samsung Galaxy A11 (SM-A115F) vendor kernel"
 arch="aarch64"
 _carch="arm64"
@@ -90,7 +90,7 @@ package() {
 
 sha512sums="
 c559c2922b7a0150d16eb143dc61528e192e14652fbcc151366c568bf424b13cc065828ac34c7f58719afefc8213593aa6b278e9261e9aaa5a2a8073dd44e624  linux-samsung-a11-A115FXXU4CWC1.tar.gz
-09ec338920139d49364ee2bb6d46101422d98831af37ffa70cb3dbf22d858e0290d0177abd17580aa2e60183b0082cc9619d04e431eec121e67bb35e105d607d  config-samsung-a11.aarch64
+8c877070400c138742f6e7fb1591f2aa7c763fe0e2865dbfaa41c57ba45eec5fe655a2ec4af6eb3b2be835fec2cbb75b021802181c9b6b225ac01be48386fc02  config-samsung-a11.aarch64
 65048fb6474fd543b14bc99d9d95cfe5297da239af211d327a8509f7777d489bd01dd911364e0c62ec0e68f4c22ebb3b145eabfe01cad2abf57cf46896a1e58f  disable_skip_initramfs.patch
 d5b868c64b8ebddcf74cb3aa478f30f0897af1e14e4fc42d977921104a6c568cc0bf36fc8a3b0f538cd3ca2ebf59244fdf23186a903259e5acc14d1c4ef4ccc3  mdss-panel-to-fb-var.patch
 6232d2483aecff2f01dee1dd8366b6c7f22d7bdb3c7504b129aaf304fafd859bb88d3199f38786cb49a4134dedc5d613b8651904043b8dbe4641c54044ae7307  samsung-a11-stock.dtb

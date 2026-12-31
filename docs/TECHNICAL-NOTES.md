@@ -103,3 +103,20 @@ From Linux itself, BOOT can be written with `dd`, without Download mode.
   is set.
 - `mdss-panel-to-fb-var.patch` (Ion Agorria, widely used in pmaports): on unblank, it also updates
   `fb_info->mode` and the modelist from the panel timings, so the fb0 video mode is reported correctly.
+
+## Docker on 4.9
+
+- Kernel r7 turns on: SYSVIPC, POSIX_MQUEUE, IPC_NS, PID_NS, CGROUP_PIDS, CGROUP_DEVICE, VETH, BRIDGE_NETFILTER (built in),
+  VLAN filtering, xt_addrtype, ip_set + xt_set (required by Docker >= 28), IPv6 masquerade. These change `task_struct` and
+  `sk_buff`, so `wlan.ko` must come from the same build.
+- CFS_BANDWIDTH cannot be enabled together with SCHED_WALT, hence no `--cpus`.
+- cgroup v2 on 4.9 has no device control (BPF_CGROUP_DEVICE is 4.15): OpenRC runs in `legacy` mode (cgroup v1). Docker
+  supports v1 until at least May 2029.
+- runc 1.6 from Alpine edge aborts (*at least one candidate /proc/thread-self path should work*): libpathrs needs newer
+  system calls. runc 1.4.5 (Alpine 3.23), runc 1.3.7 and crun 1.31 all start a container on this kernel.
+- `/usr/libexec/a11-docker` holds that runc and the iptables-legacy links. It is first in PATH for the docker service only.
+- containerd logs one *failed to ensure the kernel supports pidfd* error at start. It is harmless.
+- Trial boots: an image in RECOVERY needs the recovery_dtbo of the stock recovery. `reboot(RESTART2, "recovery")` boots
+  it once, a normal reboot returns to BOOT.
+- The kernel also boots in QEMU (`-M virt,virtualization=on`) when built with virtio and PL011 and started with
+  `initcall_blacklist=sec_debug_summary_init`. Useful for testing before touching the phone.

@@ -62,6 +62,7 @@ The Galaxy A11 has no official postmarketOS port, so this one uses **Samsung's o
 | Power key | ✅ | Press: display off/on. Hold 3 s: vibrate and power off |
 | Power saving | ✅ | schedutil governor + CPU deep idle: ~86 mA idle (was ~330 mA) |
 | Firewall | ✅ | iptables-legacy, drops all inbound traffic except local SSH, with an anti-lockout trial mode |
+| Docker | ✅ | Kernel r7 + `scripts/setup-docker.sh`: Docker 29, compose, builds, networks. No `--cpus` limits, see [USAGE](docs/USAGE.md#docker) |
 | zram | ✅ | 1.5 GB compressed swap (zstd) |
 | Battery care | ✅ | Holds the charge at 60–70 % while always plugged in, charge current ≤ 500 mA |
 | USB OTG | ✅ | Automounts USB sticks/disks: exFAT, FAT32, NTFS, ext4, f2fs; ~22 MB/s |

@@ -112,12 +112,34 @@ It is an ordinary Alpine system (edge) with postmarketOS repositories:
 
 ```sh
 sudo apk update && sudo apk upgrade
-sudo apk add docker nginx python3 ...
+sudo apk add nginx python3 ...
 sudo rc-update add <service> default  # start a service at boot
 sudo rc-service <service> start
 ```
 
 Remember to open the firewall for any service that listens on the network.
+
+## Docker
+
+Needs kernel package r7 or newer (`uname -v` shows `#8-Nura` or higher). Do not just `apk add docker`: use
+`scripts/setup-docker.sh`, which also sets up what this old kernel needs.
+
+```sh
+# in one directory on the phone: setup-docker.sh, linux-samsung-a11-4.9.227-r7.apk, SHA256SUMS
+sudo sh setup-docker.sh trial     # boots r7 once from RECOVERY; goes back by itself after 15 min
+sudo sh setup-docker.sh keep      # it works: stop the rollback
+sudo sh setup-docker.sh commit    # write r7 to BOOT, restore RECOVERY
+sudo sh setup-docker.sh docker    # install Docker, then reboot
+sudo sh setup-docker.sh undo      # back to the saved kernel
+```
+
+- **Published ports bypass the firewall** in `/etc/a11-firewall` (Docker adds its own rules). So ports are bound to
+  127.0.0.1 by default (`/etc/docker/daemon.json`). To open one to the network, write the address:
+  `-p 0.0.0.0:80:80`.
+- `rc-service a11-firewall restart` also drops Docker's rules: run `sudo rc-service docker restart` after it.
+- Not available: CPU quotas (`--cpus`, compose `cpus`), block I/O limits, swarm/overlay networks, user namespaces.
+- runc comes from Alpine 3.23, not edge. Run `setup-docker.sh docker` again now and then for its security updates.
+- Charging has not been tested on r7 yet (the charger config is unchanged from r6). Check it after switching; `undo` goes back.
 
 ## Logs
 
